@@ -1,0 +1,126 @@
+name: Build bezel packs
+
+# Tracks libretro/common-overlays. Slices the relevant border PNGs
+# into per-system zips named after foyer's system folders, computes
+# sha256 + size, assembles manifest.json, and publishes a GitHub
+# release. The release tag for scheduled / dispatch runs is
+# auto-<short-sha>-<run_id> so manual tags never collide.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  schedule:
+    - cron: '30 6 * * 0'    # Sunday 06:30 UTC (30 min after foyer-cheats)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout foyer-bezels
+        uses: actions/checkout@v4
+
+      - name: Install ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+
+      - name: Clone libretro/common-overlays (sparse borders/img/)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+              https://github.com/libretro/common-overlays.git upstream
+          ( cd upstream && git sparse-checkout set borders )
+          echo "upstream_sha=$(cd upstream && git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Resolve release tag
+        id: release_tag
+        run: |
+          if [ -n "${GITHUB_REF_NAME:-}" ] && [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=auto-${upstream_sha}-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Slice + adapt source bezels
+        run: |
+          mkdir -p out
+          # foyer_folder | upstream_relative_path
+          mappings=(
+              "nes|borders/img/nes-smb2-integer.png"
+              "snes|borders/img/snes-lttp.png"
+              "gb|borders/img/gb.png"
+              "gbc|borders/img/gb.png"
+              "gba|borders/img/gba-4k.png"
+          )
+          # Each adapter resizes the source to foyer's 1280×720
+          # framebuffer and writes a zip whose top-level entry is the
+          # bare <folder>.png so the foyer installer can extract
+          # straight into /foyer/bezels/.
+          for entry in "${mappings[@]}"; do
+              IFS='|' read -r foyer src_rel <<< "$entry"
+              src="upstream/$src_rel"
+              if [ ! -f "$src" ]; then
+                  echo "  ! skip $foyer (upstream missing $src_rel)"
+                  continue
+              fi
+              stage=$(mktemp -d)
+              convert "$src" \
+                  -resize 1280x720 \
+                  -background 'rgba(0,0,0,0)' \
+                  -gravity center -extent 1280x720 \
+                  -define png:color-type=6 \
+                  -strip "$stage/$foyer.png"
+              ( cd "$stage" && zip -qr "$GITHUB_WORKSPACE/out/$foyer.zip" "$foyer.png" )
+              rm -rf "$stage"
+              size=$(stat -c%s "out/$foyer.zip")
+              printf '  + %-6s  %s bytes\n' "$foyer" "$size"
+          done
+          ( cd out && sha256sum *.zip > sha256sums.txt )
+
+      - name: Generate manifest
+        run: |
+          tag_for_url="${{ steps.release_tag.outputs.tag }}"
+          {
+            echo '{'
+            printf '  "version": "%s",\n' "$tag_for_url"
+            printf '  "upstream": "libretro/common-overlays@%s",\n' "$upstream_sha"
+            echo '  "packs": ['
+            first=1
+            for zip in $(ls out/*.zip 2>/dev/null | sort); do
+              name=$(basename "$zip" .zip)
+              size=$(stat -c%s "$zip")
+              sum=$(sha256sum "$zip" | cut -d' ' -f1)
+              pack_version=$(echo "$sum" | cut -c1-7)
+              url="https://github.com/${{ github.repository }}/releases/download/${tag_for_url}/$(basename $zip)"
+              [ $first -eq 0 ] && echo ','
+              first=0
+              printf '    { "name": "%s", "version": "%s", "zip": "%s", "size": %d, "sha256": "%s", "url": "%s" }' \
+                "$name" "$pack_version" "$(basename $zip)" "$size" "$sum" "$url"
+            done
+            echo
+            echo '  ]'
+            echo '}'
+          } > out/manifest.json
+          cat out/manifest.json
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: ${{ steps.release_tag.outputs.tag }}
+          body: |
+            Automated bezel-pack rebuild from libretro/common-overlays
+            @${{ env.upstream_sha }}.
+
+            Each `<system>.zip` extracts to `/foyer/bezels/<system>.png`
+            on the Switch's SD card. Install via foyer's
+            "Settings → Updates → Install bezel packs". Systems not
+            listed fall back to foyer's bundled `default.png`.
+          files: |
+            out/*.zip
+            out/manifest.json
+            out/sha256sums.txt
+          generate_release_notes: false
+          fail_on_unmatched_files: true
