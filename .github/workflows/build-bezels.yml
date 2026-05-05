@@ -5,6 +5,17 @@ name: Build bezel packs
 # sha256 + size, assembles manifest.json, and publishes a GitHub
 # release. The release tag for scheduled / dispatch runs is
 # auto-<short-sha>-<run_id> so manual tags never collide.
+#
+# Coverage: every PNG under common-overlays/borders/img/ becomes at
+# least one zip.
+# - Source PNGs that match a known system aesthetic (NES SMB, SNES
+#   LttP, Game Boy, GBA, ...) are aliased onto every foyer slug for
+#   that system family — `nes.zip`, `famicom.zip` and `nesh.zip` all
+#   ship the same NES border.
+# - Variants without a foyer mapping (e.g. snes-castlevania4-integer)
+#   are emitted under a slug derived from their filename so external
+#   users can still grab them by name. This keeps the catalogue
+#   comprehensive even for systems / styles foyer doesn't surface.
 
 on:
   push:
@@ -45,38 +56,95 @@ jobs:
 
       - name: Slice + adapt source bezels
         run: |
+          set -euo pipefail
           mkdir -p out
-          # foyer_folder | upstream_relative_path
-          mappings=(
-              "nes|borders/img/nes-smb2-integer.png"
-              "snes|borders/img/snes-lttp.png"
-              "gb|borders/img/gb.png"
-              "gbc|borders/img/gb.png"
-              "gba|borders/img/gba-4k.png"
+
+          # foyer_slug → upstream_relative_path
+          # Multiple foyer slugs may claim the same source image — the
+          # GB/GBC pair share the Game Boy border, the SNES family
+          # (snes/sfc/sgb/sufami/...) share the LttP border. Each entry
+          # produces an independent zip with the same content.
+          declare -A foyer_map=(
+              [nes]="borders/img/nes-smb2-integer.png"
+              [nesh]="borders/img/nes-smb2-integer.png"
+              [famicom]="borders/img/nes-smb2-integer.png"
+              [snes]="borders/img/snes-lttp.png"
+              [snesh]="borders/img/snes-lttp.png"
+              [snesna]="borders/img/snes-lttp.png"
+              [sfc]="borders/img/snes-lttp.png"
+              [sgb]="borders/img/snes-lttp.png"
+              [sufami]="borders/img/snes-lttp.png"
+              [gb]="borders/img/gb.png"
+              [gbh]="borders/img/gb.png"
+              [gbc]="borders/img/gb.png"
+              [gbch]="borders/img/gb.png"
+              [gba]="borders/img/gba-4k.png"
+              [gbah]="borders/img/gba-4k.png"
+              [tv]="borders/img/tv-integer.png"
           )
-          # Each adapter resizes the source to foyer's 1280×720
-          # framebuffer and writes a zip whose top-level entry is the
-          # bare <folder>.png so the foyer installer can extract
-          # straight into /foyer/bezels/.
-          for entry in "${mappings[@]}"; do
-              IFS='|' read -r foyer src_rel <<< "$entry"
-              src="upstream/$src_rel"
+
+          # Pre-compute the set of upstream PNGs claimed by any foyer
+          # slug — anything else gets an auto-slug from its filename.
+          claimed_file=$(mktemp)
+          for slug in "${!foyer_map[@]}"; do
+              printf '%s\n' "${foyer_map[$slug]}"
+          done | sort -u > "$claimed_file"
+
+          slugify_filename() {
+              # Strip extension, lowercase, drop trailing -integer or
+              # -4k size suffixes (treat them as variants of the
+              # base), replace non-alnum with '-', collapse repeats.
+              local base; base=$(basename "$1" .png)
+              echo "$base" \
+                  | tr '[:upper:]' '[:lower:]' \
+                  | sed -E 's/-integer$//; s/-4k$//' \
+                  | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g; s/-+/-/g'
+          }
+
+          emit_pack() {
+              local slug="$1"; local src="$2"
               if [ ! -f "$src" ]; then
-                  echo "  ! skip $foyer (upstream missing $src_rel)"
-                  continue
+                  echo "  ! skip $slug (upstream missing $src)"
+                  return
               fi
-              stage=$(mktemp -d)
+              if [ -f "out/$slug.zip" ]; then
+                  # Avoid double-emitting when an auto-slug coincides
+                  # with a curated one (e.g. gb-4k -> gb after the
+                  # -4k suffix strip).
+                  echo "  ! skip $slug (already produced)"
+                  return
+              fi
+              local stage; stage=$(mktemp -d)
+              # Resize to foyer's 1280x720 framebuffer, alpha-aware,
+              # centred letterbox if the source isn't 16:9. Output is
+              # the bare <slug>.png at the zip root so the foyer
+              # installer extracts straight into /foyer/bezels/.
               convert "$src" \
                   -resize 1280x720 \
                   -background 'rgba(0,0,0,0)' \
                   -gravity center -extent 1280x720 \
                   -define png:color-type=6 \
-                  -strip "$stage/$foyer.png"
-              ( cd "$stage" && zip -qr "$GITHUB_WORKSPACE/out/$foyer.zip" "$foyer.png" )
+                  -strip "$stage/$slug.png"
+              ( cd "$stage" && zip -qr "$GITHUB_WORKSPACE/out/$slug.zip" "$slug.png" )
               rm -rf "$stage"
-              size=$(stat -c%s "out/$foyer.zip")
-              printf '  + %-6s  %s bytes\n' "$foyer" "$size"
+              local size; size=$(stat -c%s "out/$slug.zip")
+              printf '  + %-25s  %s bytes\n' "$slug" "$size"
+          }
+
+          # Pass 1 — emit foyer-curated aliases.
+          for slug in "${!foyer_map[@]}"; do
+              emit_pack "$slug" "upstream/${foyer_map[$slug]}"
           done
+
+          # Pass 2 — emit anything in borders/img/ that isn't claimed.
+          # Iterate every png under borders/img/.
+          for src in upstream/borders/img/*.png; do
+              rel="borders/img/$(basename "$src")"
+              if grep -qFx "$rel" "$claimed_file"; then continue; fi
+              slug=$(slugify_filename "$src")
+              emit_pack "$slug" "$src"
+          done
+
           ( cd out && sha256sum *.zip > sha256sums.txt )
 
       - name: Generate manifest
@@ -116,8 +184,10 @@ jobs:
 
             Each `<system>.zip` extracts to `/foyer/bezels/<system>.png`
             on the Switch's SD card. Install via foyer's
-            "Settings → Updates → Install bezel packs". Systems not
-            listed fall back to foyer's bundled `default.png`.
+            "Settings → Updates → Install bezel packs". Packs whose
+            slug isn't recognised by foyer are still published —
+            useful for external consumers who want every available
+            border art split by system.
           files: |
             out/*.zip
             out/manifest.json
