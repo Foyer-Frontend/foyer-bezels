@@ -239,53 +239,56 @@ jobs:
               emit_pack "${slug}-borders" "$src_dir/${m[$slug]}" "overlay-borders"
           done
 
-      - name: Pack — TheBezelProject (raw single-PNG per per-system repo)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pack — TheBezelProject (overlay-root system bezel per repo)
         run: |
           source ./pack-lib.sh
           stage_root=$(mktemp -d)
 
-          # foyer slug → "<repo>|<inner-dir>". The inner dir is the
-          # name under retroarch/overlay/GameBezels/ inside the repo —
-          # naming varies per repo (NES/N64/"Sony - PlayStation"/...).
+          # foyer slug → "<repo>|<overlay-root png basename>". Each
+          # per-system repo carries one overlay-level PNG at
+          # retroarch/overlay/<SystemName>.png that's the
+          # console-shape system bezel — distinct from per-rom
+          # bezels under GameBezels/ which we DO NOT want as the
+          # system pack (those are surfaced by the per-game
+          # browser activity, not the Downloads list). PNG basenames
+          # verified against the live repo listings.
           declare -A m=(
-              [nes]="bezelproject-NES|NES"
-              [famicom]="bezelproject-Famicom|Famicom"
-              [snes]="bezelproject-SNES|SNES"
-              [sfc]="bezelproject-SFC|SFC"
-              [gb]="bezelproject-GB|GB"
-              [gbc]="bezelproject-GBC|GBC"
-              [gba]="bezelproject-GBA|GBA"
-              [n64]="bezelproject-N64|N64"
-              [gc]="bezelproject-GC|GC"
-              [nds]="bezelproject-NDS|NDS"
-              [psx]="bezelproject-PSX|Sony - PlayStation"
-              [psp]="bezelproject-PSP|PSP"
-              [saturn]="bezelproject-Saturn|Saturn"
-              [dc]="bezelproject-Dreamcast|Dreamcast"
-              [segacd]="bezelproject-SegaCD|SegaCD"
-              [megadrive]="bezelproject-MegaDrive|MegaDrive"
-              [genesis]="bezelproject-MegaDrive|MegaDrive"
-              [mastersystem]="bezelproject-MasterSystem|MasterSystem"
-              [gamegear]="bezelproject-GameGear|GameGear"
-              [pcengine]="bezelproject-PCEngine|PCEngine"
-              [pcenginecd]="bezelproject-PCE-CD|PCE-CD"
-              [pcfx]="bezelproject-PCFX|PCFX"
-              [supergrafx]="bezelproject-SuperGrafx|SuperGrafx"
-              [atari2600]="bezelproject-Atari2600|Atari2600"
-              [atari5200]="bezelproject-Atari5200|Atari5200"
-              [atari7800]="bezelproject-Atari7800|Atari7800"
-              [atari800]="bezelproject-Atari800|Atari800"
-              [atarijaguar]="bezelproject-AtariJaguar|AtariJaguar"
-              [atarilynx]="bezelproject-AtariLynx|AtariLynx"
-              [c64]="bezelproject-C64|C64"
-              [amstradcpc]="bezelproject-AmstradCPC|AmstradCPC"
-              [intellivision]="bezelproject-Intellivision|Intellivision"
-              [opera]="bezelproject-3DO|3DO"
-              [virtualboy]="bezelproject-VirtualBoy|VirtualBoy"
-              [ngp]="bezelproject-NGP|NGP"
-              [ngpc]="bezelproject-NGPC|NGPC"
+              [nes]="bezelproject-NES|Nintendo-Entertainment-System.png"
+              [famicom]="bezelproject-Famicom|Nintendo-Famicom.png"
+              [snes]="bezelproject-SNES|Super-Nintendo-Entertainment-System.png"
+              [sfc]="bezelproject-SFC|Nintendo-Super-Famicom.png"
+              [gb]="bezelproject-GB|Nintendo-Game-Boy.png"
+              [gbc]="bezelproject-GBC|Nintendo-Game-Boy-Color.png"
+              [gba]="bezelproject-GBA|Nintendo-Game-Boy-Advance.png"
+              [n64]="bezelproject-N64|Nintendo-64.png"
+              [gc]="bezelproject-GC|Nintendo-GameCube.png"
+              [nds]="bezelproject-NDS|Nintendo-DS.png"
+              [psx]="bezelproject-PSX|Sony-PlayStation.png"
+              [psp]="bezelprojectSA-PSP|Sony-PSP.png"
+              [saturn]="bezelproject-Saturn|Sega-Saturn.png"
+              [dc]="bezelproject-Dreamcast|Dreamcast.png"
+              [segacd]="bezelproject-SegaCD|Sega-CD.png"
+              [megadrive]="bezelproject-MegaDrive|Sega-Mega-Drive.png"
+              [genesis]="bezelproject-MegaDrive|Sega-Mega-Drive.png"
+              [mastersystem]="bezelproject-MasterSystem|Sega-Master-System.png"
+              [gamegear]="bezelproject-GameGear|Sega-Game-Gear.png"
+              [pcengine]="bezelproject-PCEngine|NEC-PC-Engine.png"
+              [pcenginecd]="bezelproject-PCE-CD|NEC-PC-Engine-CD.png"
+              [pcfx]="bezelproject-PCFX|NEC-PC-FX.png"
+              [supergrafx]="bezelproject-SuperGrafx|NEC-SuperGrafx.png"
+              [atari2600]="bezelproject-Atari2600|Atari-2600.png"
+              [atari5200]="bezelproject-Atari5200|Atari-5200.png"
+              [atari7800]="bezelproject-Atari7800|Atari-7800.png"
+              [atari800]="bezelproject-Atari800|Atari-800.png"
+              [atarijaguar]="bezelproject-AtariJaguar|Atari-Jaguar.png"
+              [atarilynx]="bezelproject-AtariLynx|Atari-Lynx-Horizontal.png"
+              [c64]="bezelproject-C64|Commodore-64.png"
+              [amstradcpc]="bezelproject-AmstradCPC|Amstrad-CPC.png"
+              [intellivision]="bezelproject-Intellivision|Intellivision.png"
+              [opera]="bezelproject-3DO|Panasonic-3DO.png"
+              [virtualboy]="bezelproject-VirtualBoy|Nintendo-Virtual-Boy.png"
+              [ngp]="bezelproject-NGP|SNK-Neo-Geo-Pocket.png"
+              [ngpc]="bezelproject-NGPC|SNK-Neo-Geo-Pocket-Color.png"
           )
 
           urlencode() {
@@ -293,25 +296,14 @@ jobs:
           }
 
           for slug in "${!m[@]}"; do
-              IFS='|' read -r repo inner <<<"${m[$slug]}"
-              api_path=$(urlencode "retroarch/overlay/GameBezels/$inner")
-              first_png=$(curl -fsSL \
-                  -H "Authorization: token $GH_TOKEN" \
-                  -H 'Accept: application/vnd.github+json' \
-                  "https://api.github.com/repos/thebezelproject/$repo/contents/$api_path" 2>/dev/null \
-                  | jq -r '[.[] | select(.type=="file") | select(.name|endswith(".png"))] | sort_by(.name) | .[0].name // empty' \
-                  || true)
-              if [ -z "$first_png" ] || [ "$first_png" = "null" ]; then
-                  echo "  ! bezelproject skip $slug (no png in $repo/$inner)"
-                  continue
-              fi
-              raw_path=$(urlencode "retroarch/overlay/GameBezels/$inner/$first_png")
+              IFS='|' read -r repo png_name <<<"${m[$slug]}"
+              raw_path=$(urlencode "retroarch/overlay/$png_name")
               local_png="$stage_root/${slug}-bp.png"
-              if curl -fsSL -o "$local_png" \
-                  "https://raw.githubusercontent.com/thebezelproject/$repo/master/$raw_path" 2>/dev/null; then
+              url="https://raw.githubusercontent.com/thebezelproject/$repo/master/$raw_path"
+              if curl -fsSL -o "$local_png" "$url" 2>/dev/null; then
                   emit_pack "${slug}-bezelproject" "$local_png" "bezelproject"
               else
-                  echo "  ! bezelproject skip $slug (raw fetch failed)"
+                  echo "  ! bezelproject skip $slug (fetch failed: $url)"
               fi
           done
 
