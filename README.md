@@ -3,57 +3,78 @@
 Per-system bezel packs for [foyer](https://github.com/foyer-frontend/foyer)
 on Nintendo Switch.
 
-This repo doesn't host any bezels of its own. CI clones
-[libretro/common-overlays](https://github.com/libretro/common-overlays)
-on every release tag, slices the relevant overlay PNGs into one zip
-per foyer-supported system, and publishes the result. Only the
-systems where common-overlays has real, redistributable art end up
-with packs — anything else falls through to the generic
-`/foyer/bezels/default.png` foyer bundles by default.
+This repo doesn't host bezel content of its own. CI fetches from
+several upstream sources, normalises every selected PNG to foyer's
+1280x720 framebuffer, and publishes one flat zip per (system, source)
+combo. Foyer's per-system bezel picker lists every installed flavour
+and lets the user pick one default per system.
+
+## Sources
+
+| Source                                                                            | License        | Naming                  |
+|-----------------------------------------------------------------------------------|----------------|-------------------------|
+| [libretro/common-overlays](https://github.com/libretro/common-overlays)            | CC-BY-4.0      | `<sys>.zip`             |
+| [libretro/overlay-borders](https://github.com/libretro/overlay-borders) (NyNy77 1080) | MIT          | `<sys>-borders.zip`     |
+| [Covarr/covarr-bezel-bezels](https://github.com/Covarr/covarr-bezel-bezels)        | license-pending| `<sys>-covarr.zip`      |
+| [estefan3112/Retroarch-Realistic-Bezel-Artwork](https://github.com/estefan3112/Retroarch-Realistic-Bezel-Artwork) | GPL-3.0 | `<arcade-slug>-realistic.zip` |
+| [thebezelproject/*](https://github.com/thebezelproject) (~30 per-system repos)     | unspecified    | `<sys>-bezelproject.zip`|
+
+The common-overlays packs ship as bare `<sys>.zip` (no suffix) to
+keep older foyer installs working — they fall under resolver path #4
+(`/foyer/content/bezels/<sys>.png`). Every other source ships with a
+source suffix so multiple flavours can coexist on disk and the
+per-system picker (resolver path #3) can select between them.
 
 ## Layout
 
-Each pack zips to a flat tree under the system's foyer folder name:
+Each pack is a single PNG inside a flat zip:
 
 ```
-nes.zip
-└── nes.png         # extracted to /foyer/bezels/nes.png
+nes.zip                 → /foyer/content/bezels/nes.png
+nes-covarr.zip          → /foyer/content/bezels/nes-covarr.png
+nes-borders.zip         → /foyer/content/bezels/nes-borders.png
+nes-bezelproject.zip    → /foyer/content/bezels/nes-bezelproject.png
 ```
 
-The foyer browser's installer extracts each zip into `/foyer/bezels/`
-preserving the relative layout, so the player picks up
-`/foyer/bezels/<system>.png` automatically.
+Foyer's per-system picker (Settings → Per-system → Default bezel)
+lists every `*.png` at `/foyer/content/bezels/` so the user picks
+which flavour applies per system.
 
 ## Tracking upstream
 
-CI is triggered by:
+CI runs on:
 
-- **Push of any `v*.*.*` tag on this repo** (manual cut with a pinned
-  upstream commit).
-- **Scheduled weekly run** (Sunday 06:30 UTC) — pulls libretro/common-overlays
-  HEAD and re-cuts.
-- **`workflow_dispatch`** for ad-hoc rebuilds.
+- **Push of any `v*.*.*` tag** — manual cut with pinned upstream commits.
+- **Schedule** — Sunday 06:30 UTC weekly rebuild against upstream HEADs.
+- **`workflow_dispatch`** — ad-hoc rebuilds.
 
-The published `manifest.json` records which upstream commit each pack
-was sliced from, so foyer can show "based on common-overlays @abc123"
-in Settings.
+The published `manifest.json` records the upstream short-SHA per
+source. TheBezelProject doesn't carry releases — its packs reference
+the per-repo default branch HEAD at fetch time.
 
 ## Coverage
 
-System folders match foyer's `system_db.cpp`. Every system that has
-real upstream art in libretro/common-overlays gets a pack:
+Coverage varies per source:
 
-- `nes`   — borders/img/nes-smb2-integer.png
-- `snes`  — borders/img/snes-lttp.png
-- `gb`    — borders/img/gb.png  (Game Boy console-shape)
-- `gbc`   — borders/img/gb.png  (shares Game Boy console-shape)
-- `gba`   — borders/img/gba-4k.png  (GBA console-shape)
+- **common-overlays**: NES family, SNES family, GB/GBC, GBA, TV.
+- **Covarr** (handhelds, native 720p, no resize): GB/GBC/GBA, Game
+  Gear, Atari Lynx, NGP/NGPC, WonderSwan/Color.
+- **overlay-borders** (NyNy77 1080): ~35 systems — full home-console
+  + handheld lineup.
+- **TheBezelProject**: ~35 systems — NES/SNES/N64/GC/NDS, PSX/PSP/PS2,
+  Saturn/Dreamcast/SegaCD, MegaDrive, PCE/PCE-CD/PCFX, every Atari
+  family, C64/AmstradCPC, Intellivision, 3DO, VirtualBoy, NGP/NGPC,
+  GameGear, WonderSwan, SuperGrafx.
+- **estefan3112**: arcade only — one realistic-arcade pack mounted
+  under `arcade`, `mame`, `fbneo`, `fbalpha`, `neogeo`.
 
-Systems without upstream art are intentionally absent; the player
-falls through to `/foyer/bezels/default.png` which foyer bundles.
+Systems with no upstream art in any source fall through to foyer's
+bundled `/foyer/bezels/default.png`.
 
 ## License
 
-Bezel content is CC-BY-4.0 by libretro contributors (see the
-upstream COPYING file). foyer-bezels's repackaging — slicing,
-renaming, manifest assembly — is also released under CC-BY-4.0.
+Repackaging (slicing, resize, manifest assembly) is released under
+CC-BY-4.0. Underlying content keeps the upstream licenses listed
+above. Where the upstream license is unspecified or license-pending,
+foyer-bezels acts as a fan-redistribution and will remove a pack on
+request from the original author.
