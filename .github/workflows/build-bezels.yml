@@ -192,45 +192,48 @@ jobs:
           source ./pack-lib.sh
           src_dir='borders-src/16x9 Collections/NyNy77 1080 Bezel'
 
-          # Names from the NyNy77 1080 directory listing. Missing
-          # entries are tolerated (skipped) so the workflow keeps
-          # publishing even if upstream renames a file.
+          # Names verified against the live NyNy77 1080 directory
+          # listing. The set leans home-console + computer — no
+          # GBA / NDS / PSP / 3DO bezels exist in this collection
+          # (those slugs fall back to other sources). Missing
+          # entries are tolerated (skipped) so renames upstream
+          # don't break the workflow.
           declare -A m=(
-              [nes]="Nintendo-nyny77.png"
-              [snes]="SNES-nyny77.png"
-              [n64]="Nintendo64-nyny77.png"
-              [gc]="GameCube-nyny77.png"
-              [gb]="GameBoy-nyny77.png"
-              [gbc]="GameBoyColor-nyny77.png"
-              [gba]="GameBoyAdvance-nyny77.png"
-              [nds]="NintendoDS-nyny77.png"
-              [virtualboy]="VirtualBoy-nyny77.png"
-              [megadrive]="Genesis-nyny77.png"
-              [genesis]="Genesis-nyny77.png"
-              [mastersystem]="MasterSystem-nyny77.png"
-              [gamegear]="GameGear-nyny77.png"
-              [saturn]="Saturn-nyny77.png"
-              [dc]="Dreamcast-nyny77.png"
-              [segacd]="SegaCD-nyny77.png"
-              [psx]="PSX-nyny77.png"
-              [psp]="PSP-nyny77.png"
-              [pcengine]="PCEngine-nyny77.png"
-              [pcenginecd]="PCEngineCD-nyny77.png"
-              [pcfx]="PCFX-nyny77.png"
-              [supergrafx]="SuperGrafx-nyny77.png"
+              [nes]="NintendoEntertainmentSystem-nyny77.png"
+              [famicom]="NintendoFamicomFamily-nyny77.png"
+              [snes]="NintendoSNES-nyny77.png"
+              [snesna]="NintendoSuperNintendo-nyny77.png"
+              [sfc]="NintendoSuperFamicom-nyny77.png"
+              [n64]="NintendoN64-nyny77.png"
+              [gc]="NintendoGameCube-nyny77.png"
+              [gb]="NintendoGameBoy-nyny77.png"
+              [gbc]="NintendoGameBoyColorBleu-nyny77.png"
+              [virtualboy]="NintendoVirtualBoy-nyny77.png"
+              [megadrive]="SegaMegadrive-nyny77.png"
+              [genesis]="SegaGenesis-nyny77.png"
+              [mastersystem]="SegaMasterSystem-nyny77.png"
+              [gamegear]="SegaGameGear-nyny77.png"
+              [saturn]="SegaSaturnEU-nyny77.png"
+              [dc]="SegaDreamcast-nyny77.png"
+              [segacd]="SegaMegaCD-nyny77.png"
+              [psx]="SonyPlaystation-nyny77.png"
+              [pcengine]="NECPCEngine-nyny77.png"
+              [pcenginecd]="NECPCEngineCD-nyny77.png"
+              [pcfx]="NECPCFX-nyny77.png"
+              [supergrafx]="NECSuperGrafX-nyny77.png"
               [atari2600]="Atari2600-nyny77.png"
+              [atari5200]="Atari5200-nyny77.png"
               [atari7800]="Atari7800-nyny77.png"
-              [atari800]="Atari800-nyny77.png"
+              [atari800]="AtariXE-nyny77.png"
               [atarijaguar]="AtariJaguar-nyny77.png"
-              [atarilynx]="AtariLynx-nyny77.png"
+              [atarilynx]="AtariLynxBezel-nyny77.png"
               [c64]="Commodore64-nyny77.png"
               [amstradcpc]="AmstradCPC-nyny77.png"
-              [intellivision]="Intellivision-nyny77.png"
-              [opera]="3DO-nyny77.png"
-              [wonderswan]="WonderSwan-nyny77.png"
-              [wonderswancolor]="WonderSwanColor-nyny77.png"
-              [ngp]="NeoGeoPocket-nyny77.png"
-              [ngpc]="NeoGeoPocketColor-nyny77.png"
+              [intellivision]="MattelIntelliVision-nyny77.png"
+              [wonderswan]="BandaiWonderSwan-nyny77.png"
+              [wonderswancolor]="BandaiWonderSwanColor-nyny77.png"
+              [ngp]="SNKNeoGeoPocket-nyny77.png"
+              [ngpc]="SNKNeoGeoPocketColor-nyny77.png"
           )
           for slug in "${!m[@]}"; do
               emit_pack "${slug}-borders" "$src_dir/${m[$slug]}" "overlay-borders"
